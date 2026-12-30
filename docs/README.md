@@ -16,7 +16,7 @@
 
 ```bash
 swift test --scratch-path "${TMPDIR:-$HOME/Library/Caches}/multiview-build"
-# → 221 tests, 0 failures が正常（2026-12-30 時点）
+# → 249 tests, 0 failures が正常（2026-12-30 時点）
 scripts/make_app.sh    # build/Multiview.app を作る
 ```
 

@@ -1,18 +1,25 @@
 import AppKit
 import MultiviewCore
 
-/// Shift 3回を NSEvent のモニタで見張る。イベントは横取りしない。
+/// Shift 3回と、Command を押したままの Shift 3回を NSEvent のモニタで見張る。イベントは横取りしない。
 /// グローバルモニタが他のアプリのキーを受け取るには、アクセシビリティの許可が要る。
 @MainActor
 final class TripleShiftMonitor {
-    private let handler: () -> Void
-    private var sequence = ShiftTapSequence()
+    private let onTripleShift: () -> Void
+    private let onCommandTripleShift: () -> Void
+    private let onCommandUp: () -> Void
+    private var plain = ShiftTapSequence()
+    private var withCommand = ShiftTapSequence(holding: .command)
     private var monitors: [Any] = []
     private var timer: Timer?
     private var wasTrusted = false
 
-    init(handler: @escaping () -> Void) {
-        self.handler = handler
+    /// - Parameter onCommandUp: Command が押されていない間、修飾キーが動くたびに呼ぶ(何度も呼ばれる)
+    init(onTripleShift: @escaping () -> Void, onCommandTripleShift: @escaping () -> Void,
+         onCommandUp: @escaping () -> Void) {
+        self.onTripleShift = onTripleShift
+        self.onCommandTripleShift = onCommandTripleShift
+        self.onCommandUp = onCommandUp
     }
 
     func start() {
@@ -35,7 +42,8 @@ final class TripleShiftMonitor {
 
     private func attach() {
         monitors.forEach(NSEvent.removeMonitor)
-        sequence = ShiftTapSequence()
+        plain = ShiftTapSequence()
+        withCommand = ShiftTapSequence(holding: .command)
         let mask: NSEvent.EventTypeMask = [.flagsChanged, .keyDown]
         monitors = [
             NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
@@ -50,9 +58,13 @@ final class TripleShiftMonitor {
 
     private func process(_ event: NSEvent) {
         let kind: KeyEventKind = event.type == .keyDown ? .keyDown : .flagsChanged
-        if sequence.handle(kind: kind, keyCode: event.keyCode,
-                           modifiers: event.modifierFlags, at: Date()) {
-            handler()
-        }
+        let modifiers = event.modifierFlags
+        let now = Date()
+        // どちらの数え方にも、すべてのイベントを渡す
+        let plainFired = plain.handle(kind: kind, keyCode: event.keyCode, modifiers: modifiers, at: now)
+        let commandFired = withCommand.handle(kind: kind, keyCode: event.keyCode, modifiers: modifiers, at: now)
+        if kind == .flagsChanged && !modifiers.contains(.command) { onCommandUp() }
+        if plainFired { onTripleShift() }
+        if commandFired { onCommandTripleShift() }
     }
 }
