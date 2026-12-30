@@ -81,7 +81,7 @@ public enum OrcaWindowList {
 /// Orca のウィンドウの AX タイトル（`AXTitle`）を、`orca window list` の `title` と照らし合わせるための候補にする。
 public enum AXTitle {
     /// 末尾の ` — Orca`（EM DASH の前後に空白）
-    private static let orcaSuffix = " \u{2014} Orca"
+    static let orcaSuffix = " \u{2014} Orca"
 
     /// - t1: 末尾の ` — Orca` を外したもの
     /// - t2: t1 の先頭が「文字・数字でない1文字＋空白」なら、それを外したもの（外せるときだけ）

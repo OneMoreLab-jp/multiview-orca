@@ -21,6 +21,11 @@ public enum AXCoordinates {
                width: rect.width,
                height: rect.height)
     }
+
+    /// `fromAppKit` の逆。上下の反転は、同じ式で元に戻る。
+    public static func toAppKit(_ rect: CGRect, primaryScreenHeight: CGFloat) -> CGRect {
+        fromAppKit(rect, primaryScreenHeight: primaryScreenHeight)
+    }
 }
 
 /// 49インチ級の超横長画面を選ぶ。

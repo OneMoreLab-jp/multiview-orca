@@ -165,6 +165,13 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(converted, CGRect(x: 0, y: -1122, width: 4096, height: 1122))
     }
 
+    func test_toAppKit_isInverseOfFromAppKit() {
+        let ax = CGRect(x: 3410, y: -1122, width: 686, height: 1122)
+        let appKit = AXCoordinates.toAppKit(ax, primaryScreenHeight: 1080)
+        XCTAssertEqual(appKit, CGRect(x: 3410, y: 1080, width: 686, height: 1122))
+        XCTAssertEqual(AXCoordinates.fromAppKit(appKit, primaryScreenHeight: 1080), ax)
+    }
+
     private func screen(width: CGFloat, height: CGFloat) -> ScreenInfo {
         let rect = CGRect(x: 0, y: 0, width: width, height: height)
         return ScreenInfo(frame: rect, visibleFrame: rect)
