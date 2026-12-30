@@ -4,13 +4,17 @@ public enum KeyEventKind {
     case keyDown, flagsChanged
 }
 
-/// キーのイベントを順に受けて、「Shift だけ」を続けて押した回数を数える(純粋・テスト可能)。
+/// キーのイベントを順に受けて、Shift を続けて押した回数を数える(純粋・テスト可能)。
+/// ふつうは「Shift だけ」、`holding` を渡せば「そのキーを押したままの Shift」だけを数える。
 public struct ShiftTapSequence {
     private static let shiftKeyCodes: Set<UInt16> = [56, 60]   // 左・右
 
+    private let holding: NSEvent.ModifierFlags
     private var detector: DoubleTapDetector
 
-    public init(threshold: TimeInterval = 0.35, requiredTaps: Int = 3) {
+    /// - Parameter holding: Shift を続けて押すあいだ、押したままにしておく修飾キー(無ければ Shift だけ)
+    public init(threshold: TimeInterval = 0.35, requiredTaps: Int = 3, holding: NSEvent.ModifierFlags = []) {
+        self.holding = holding
         detector = DoubleTapDetector(threshold: threshold, requiredTaps: requiredTaps)
     }
 
@@ -26,13 +30,13 @@ public struct ShiftTapSequence {
             let flags = modifiers.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
             if !Self.shiftKeyCodes.contains(keyCode) {
                 detector.reset()
-            } else if flags == .shift {
+            } else if flags == holding.union(.shift) {
                 return detector.registerTap(at: time)
-            } else if !flags.isEmpty {
-                // Shift とほかの修飾キーの組み合わせ
+            } else if flags != holding {
+                // 決めた組み合わせと違う(ほかの修飾キーが混ざった・押したままのはずのキーを離した)
                 detector.reset()
             }
-            // flags が空 = Shift を離した。数は保つ
+            // flags == holding なら Shift を離しただけ。数は保つ
         }
         return false
     }

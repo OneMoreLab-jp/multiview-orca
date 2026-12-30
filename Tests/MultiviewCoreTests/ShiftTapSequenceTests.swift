@@ -5,10 +5,12 @@ import XCTest
 final class ShiftTapSequenceTests: XCTestCase {
     private let t0 = Date(timeIntervalSinceReferenceDate: 1_000)
     private var sequence = ShiftTapSequence()
+    private var held = ShiftTapSequence(holding: .command)
     private var time = Date()
 
     override func setUp() {
         sequence = ShiftTapSequence()
+        held = ShiftTapSequence(holding: .command)
         time = t0
     }
 
@@ -90,5 +92,73 @@ final class ShiftTapSequenceTests: XCTestCase {
     func test_afterFiring_startsOver() {
         let fired = (1...6).filter { _ in tap().contains(true) }
         XCTAssertEqual(fired, [3, 6])
+    }
+
+    // MARK: Command を押したままの3回
+
+    private func sendHeld(_ kind: KeyEventKind, _ keyCode: UInt16,
+                          _ modifiers: NSEvent.ModifierFlags, after: TimeInterval) -> Bool {
+        time = time.addingTimeInterval(after)
+        return held.handle(kind: kind, keyCode: keyCode, modifiers: modifiers, at: time)
+    }
+
+    /// Command を押したまま、Shift を押して離す
+    private func tapHeld(_ extra: NSEvent.ModifierFlags = []) -> [Bool] {
+        [sendHeld(.flagsChanged, 56, extra.union([.command, .shift]), after: 0.05),
+         sendHeld(.flagsChanged, 56, extra.union(.command), after: 0.05)]
+    }
+
+    func test_holdingCommand_firesOnThird() {
+        _ = sendHeld(.flagsChanged, 55, [.command], after: 0.05)
+        XCTAssertEqual(tapHeld() + tapHeld() + tapHeld(), [false, false, false, false, true, false])
+    }
+
+    func test_holdingCommand_capsLock_firesOnThird() {
+        let results = tapHeld(.capsLock) + tapHeld(.capsLock) + tapHeld(.capsLock)
+        XCTAssertEqual(results, [false, false, false, false, true, false])
+    }
+
+    func test_holdingCommand_plainShift_neverFires() {
+        var results: [Bool] = []
+        for _ in 0..<3 {
+            results.append(sendHeld(.flagsChanged, 56, [.shift], after: 0.05))
+            results.append(sendHeld(.flagsChanged, 56, [], after: 0.05))
+        }
+        XCTAssertFalse(results.contains(true))
+    }
+
+    func test_holdingCommand_withOptionOrControl_neverFires() {
+        for extra in [NSEvent.ModifierFlags.option, .control] {
+            XCTAssertFalse((tapHeld(extra) + tapHeld(extra) + tapHeld(extra)).contains(true))
+        }
+    }
+
+    /// ⌘⇧Z を続けて打つ
+    func test_holdingCommand_shortcutTyping_neverFires() {
+        var results: [Bool] = []
+        for _ in 0..<5 {
+            results.append(sendHeld(.flagsChanged, 56, [.command, .shift], after: 0.02))
+            results.append(sendHeld(.keyDown, 6, [.command, .shift], after: 0.02))
+            results.append(sendHeld(.flagsChanged, 56, [.command], after: 0.02))
+        }
+        XCTAssertFalse(results.contains(true))
+    }
+
+    func test_holdingCommand_releasedBetweenTaps_startsOver() {
+        var results = tapHeld() + tapHeld()
+        results.append(sendHeld(.flagsChanged, 55, [], after: 0.05))
+        results.append(sendHeld(.flagsChanged, 55, [.command], after: 0.05))
+        results += tapHeld()
+        XCTAssertFalse(results.contains(true))
+    }
+
+    /// Command つきの3回で、Shift だけの3回(並べる・フォルダを開く)が動かない
+    func test_plainSequence_ignoresCommandShiftTaps() {
+        var results: [Bool] = []
+        for _ in 0..<3 {
+            results.append(send(.flagsChanged, 56, [.command, .shift], after: 0.05))
+            results.append(send(.flagsChanged, 56, [.command], after: 0.05))
+        }
+        XCTAssertFalse(results.contains(true))
     }
 }
